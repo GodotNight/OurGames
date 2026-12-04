@@ -1,41 +1,40 @@
 بناء OurGames من الهاتف باستخدام GitHub Actions
 ===============================================
-
 المطلوب:
-- تطبيق Termux.
-- حساب GitHub.
+- Termux على Android.
+- حساب GitHub ومستودع GodotNight/OurGames.
 - اتصال إنترنت.
 
 مهم:
-هذا المشروع يغلّف الموقع https://ourgame.enzonic.dev/ ولا يحوّله إلى لعبة تعمل دون إنترنت.
+هذا المشروع يفتح الموقع المستضاف https://ourgame.enzonic.dev/ داخل التطبيق.
+الألعاب والشات والغرف تظل على السيرفر وتحتاج اتصال إنترنت.
 
-الطريقة:
-1) أنشئ مستودع GitHub جديداً باسم OurGames-App واجعله Public أو Private.
-2) افتح Termux ونفّذ:
-   pkg update -y
-   pkg install git unzip -y
-3) انقل ملف ZIP إلى مجلد Termux، ثم نفّذ (عدّل المسار حسب مكان الملف):
-   mkdir -p ~/ourgames-build
-   cd ~/ourgames-build
-   unzip /sdcard/Download/OurGames-Phone-Build.zip
-   cd OurGames-App
-4) اربط المشروع بالمستودع الذي أنشأته (استبدل USER باسم حسابك):
+الرفع إلى المستودع الحالي:
+1) فك ضغط OurGames-Phone-Build-Fixed.zip.
+2) افتح Termux وانتقل إلى مجلد OurGames-App الناتج.
+3) نفّذ:
    git init
    git add .
-   git commit -m "Add OurGames app source and cloud builds"
+   git commit -m "Fix OurGames Android and Windows builds"
    git branch -M main
-   git remote add origin https://github.com/USER/OurGames-App.git
+   git remote add origin https://github.com/GodotNight/OurGames.git
+   git pull origin main --allow-unrelated-histories --rebase
    git push -u origin main
-5) عند طلب تسجيل الدخول، استخدم بيانات GitHub أو Personal Access Token بدلاً من كلمة المرور.
-6) من صفحة المستودع في GitHub افتح Actions.
-7) اختر Build OurGames APK and EXE ثم Run workflow.
-8) انتظر انتهاء المهمتين بنجاح.
-9) افتح تشغيل workflow المكتمل، وانزل إلى Artifacts.
-10) حمّل OurGames-Android-APK و OurGames-Windows-EXE.
+
+إذا كان المجلد نسخة مستنسخة مسبقاً من المستودع، لا تنفذ git remote add؛ استخدم:
+   git remote set-url origin https://github.com/GodotNight/OurGames.git
+
+إذا ظهر تعارض أثناء pull --rebase، توقف وأرسل رسالة الخطأ ولا تستخدم force push.
+
+البناء:
+1) افتح https://github.com/GodotNight/OurGames/actions
+2) اختر Build OurGames APK and EXE.
+3) اضغط Run workflow إذا لم يبدأ البناء تلقائياً بعد الرفع.
+4) بعد نجاح المهمتين، افتح Artifacts وحمّل:
+   - OurGames-Android-APK
+   - OurGames-Windows-EXE
 
 ملاحظات:
-- APK الناتج Debug للتجربة والتثبيت، وليس إصداراً موقعاً للنشر العام.
-- EXE قد يحتوي على ملف تثبيت NSIS ونسخة Portable.
-- لا ترفع مفاتيح توقيع APK أو كلمات مرور أو Tokens داخل المستودع.
-- قد تحتاج إلى قبول تثبيت APK من مصدر خارجي على هاتفك.
-- أول بناء قد يستغرق عدة دقائق بسبب تنزيل أدوات Android وGradle وElectron.
+- APK الناتج Debug للتجربة، وليس إصداراً موقعاً للنشر العام.
+- Windows ينتج مثبت NSIS ونسخة Portable حسب إعداد electron-builder.
+- لا ترفع GitHub Token أو كلمات مرور أو مفاتيح توقيع إلى المستودع.

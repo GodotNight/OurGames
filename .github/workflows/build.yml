@@ -3,7 +3,9 @@ name: Build OurGames APK and EXE
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
 
 permissions:
   contents: read
@@ -12,24 +14,34 @@ jobs:
   android-apk:
     name: Build Android APK
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Set up Java
+
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+
+      - name: Set up Android SDK and accept licenses
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: OurGames-Android-APK
@@ -40,20 +52,25 @@ jobs:
   windows-exe:
     name: Build Windows EXE
     runs-on: windows-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
       - name: Install dependencies
         working-directory: windows
         run: npm install
+
       - name: Build Windows installer and portable app
         working-directory: windows
         run: npm run build:win
-      - name: Upload EXE files
+
+      - name: Upload Windows EXE files
         uses: actions/upload-artifact@v4
         with:
           name: OurGames-Windows-EXE
