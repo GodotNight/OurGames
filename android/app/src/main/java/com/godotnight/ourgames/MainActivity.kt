@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.webkit.GeolocationPermissions
@@ -20,6 +21,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.Toast
 
 class MainActivity : Activity() {
 
@@ -37,6 +39,16 @@ class MainActivity : Activity() {
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var pendingGeoOrigin: String? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    private fun showMessage(message: String) {
+        runOnUiThread {
+            Toast.makeText(
+                this,
+                message,
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     private fun enterImmersiveMode() {
         @Suppress("DEPRECATION")
@@ -98,14 +110,36 @@ class MainActivity : Activity() {
 
         webView.webChromeClient = object : WebChromeClient() {
 
-            // Microphone permission
+            // Microphone permission with diagnostics
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    val requestsAudio = request.resources.contains(
-                        PermissionRequest.RESOURCE_AUDIO_CAPTURE
+
+                    val origin = request.origin.toString()
+                    val resources = request.resources.toList()
+
+                    Log.d(
+                        "OurGamesMic",
+                        "Origin: $origin | Resources: $resources"
                     )
 
-                    if (!isTrustedOrigin(request.origin.toString()) || !requestsAudio) {
+                    showMessage(
+                        "Mic request\n$origin\n${resources.joinToString()}"
+                    )
+
+                    if (!isTrustedOrigin(origin)) {
+                        Log.e("OurGamesMic", "Rejected: untrusted origin")
+                        showMessage("Mic denied: untrusted website")
+                        request.deny()
+                        return@runOnUiThread
+                    }
+
+                    val audioResources = request.resources.filter {
+                        it == PermissionRequest.RESOURCE_AUDIO_CAPTURE
+                    }
+
+                    if (audioResources.isEmpty()) {
+                        Log.e("OurGamesMic", "Rejected: no audio resource")
+                        showMessage("Mic denied: no audio requested")
                         request.deny()
                         return@runOnUiThread
                     }
@@ -114,11 +148,27 @@ class MainActivity : Activity() {
                         checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                         PackageManager.PERMISSION_GRANTED
                     ) {
-                        request.grant(
-                            arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-                        )
+                        try {
+                            request.grant(
+                                audioResources.toTypedArray()
+                            )
+
+                            Log.d("OurGamesMic", "Microphone granted")
+                            showMessage("OurGames: Microphone allowed")
+
+                        } catch (e: Exception) {
+                            Log.e("OurGamesMic", "Grant error", e)
+                            showMessage("Mic grant error: ${e.message}")
+                        }
+
                     } else {
+                        pendingPermissionRequest?.deny()
                         pendingPermissionRequest = request
+
+                        Log.d(
+                            "OurGamesMic",
+                            "Waiting for Android microphone permission"
+                        )
 
                         requestPermissions(
                             arrayOf(Manifest.permission.RECORD_AUDIO),
@@ -128,10 +178,14 @@ class MainActivity : Activity() {
                 }
             }
 
-            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+            override fun onPermissionRequestCanceled(
+                request: PermissionRequest
+            ) {
                 if (pendingPermissionRequest == request) {
                     pendingPermissionRequest = null
                 }
+
+                Log.d("OurGamesMic", "Permission request canceled")
             }
 
             // Website location permission
@@ -203,12 +257,12 @@ class MainActivity : Activity() {
                     }
                     .start()
 
-                // Ask for notification permission on Android 13+
                 if (Build.VERSION.SDK_INT >= 33) {
                     webView.postDelayed({
                         if (
-                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                            PackageManager.PERMISSION_GRANTED
+                            checkSelfPermission(
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) != PackageManager.PERMISSION_GRANTED
                         ) {
                             requestPermissions(
                                 arrayOf(Manifest.permission.POST_NOTIFICATIONS),
@@ -233,7 +287,9 @@ class MainActivity : Activity() {
                     false
                 } else {
                     try {
-                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        startActivity(
+                            Intent(Intent.ACTION_VIEW, uri)
+                        )
                     } catch (_: Exception) {
                     }
 
@@ -267,15 +323,30 @@ class MainActivity : Activity() {
                 val request = pendingPermissionRequest
                 pendingPermissionRequest = null
 
-                if (
-                    grantResults.isNotEmpty() &&
-                    grantResults[0] == PackageManager.PERMISSION_GRANTED
-                ) {
-                    request?.grant(
-                        arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-                    )
+                val granted =
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED
+
+                if (granted) {
+                    try {
+                        request?.grant(
+                            arrayOf(
+                                PermissionRequest.RESOURCE_AUDIO_CAPTURE
+                            )
+                        )
+
+                        Log.d("OurGamesMic", "Android permission granted")
+                        showMessage("Android microphone permission granted")
+
+                    } catch (e: Exception) {
+                        Log.e("OurGamesMic", "Permission result error", e)
+                        showMessage("Mic error: ${e.message}")
+                    }
+
                 } else {
                     request?.deny()
+                    Log.e("OurGamesMic", "Android permission denied")
+                    showMessage("Android microphone permission denied")
                 }
             }
 
@@ -346,6 +417,7 @@ class MainActivity : Activity() {
             false,
             false
         )
+
         pendingGeoCallback = null
         pendingGeoOrigin = null
 
