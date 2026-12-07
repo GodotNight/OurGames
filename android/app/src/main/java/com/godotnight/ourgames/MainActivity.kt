@@ -101,12 +101,11 @@ class MainActivity : Activity() {
             // Microphone permission
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    val audioOnly = request.resources.isNotEmpty() &&
-                        request.resources.all {
-                            it == PermissionRequest.RESOURCE_AUDIO_CAPTURE
-                        }
+                    val requestsAudio = request.resources.contains(
+                        PermissionRequest.RESOURCE_AUDIO_CAPTURE
+                    )
 
-                    if (!isTrustedOrigin(request.origin.toString()) || !audioOnly) {
+                    if (!isTrustedOrigin(request.origin.toString()) || !requestsAudio) {
                         request.deny()
                         return@runOnUiThread
                     }
